@@ -41,6 +41,7 @@ export default function WorklistPage() {
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [generatingId, setGeneratingId] = useState<string | null>(null);
   const initialized = useRef(false);
 
   const fetchWorklist = useCallback(async (name: string = '*', isInitial = false) => {
@@ -66,9 +67,8 @@ export default function WorklistPage() {
   }, []);
 
   useEffect(() => {
-    // Para depurar o loop, desativamos a chamada automática inicial
-    // fetchWorklist('*', true);
-  }, []);
+    fetchWorklist('*', true);
+  }, [fetchWorklist]);
 
   const handleRefresh = () => {
     fetchWorklist(searchTerm || '*');
@@ -77,6 +77,36 @@ export default function WorklistPage() {
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     fetchWorklist(searchTerm || '*');
+  };
+
+  const handleGerarImages = async (item: WorklistItem) => {
+    try {
+      setGeneratingId(item.accession_number);
+      const payload = {
+        patientName: item.patient_name,
+        patientId: item.patient_id,
+        studyInstanceUID: item.study_instance_uid,
+        accessionNumber: item.accession_number,
+        modality: item.modality
+      };
+
+      const response = await fetch('http://localhost:8081/gerarImages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) throw new Error('Falha ao gerar imagens');
+      
+      alert(`Imagens geradas com sucesso para o paciente ${item.patient_name}!`);
+    } catch (err) {
+      console.error('Erro ao gerar imagens:', err);
+      alert('Erro ao gerar imagens. Verifique o backend.');
+    } finally {
+      setGeneratingId(null);
+    }
   };
 
   return (
@@ -247,8 +277,17 @@ export default function WorklistPage() {
                         </div>
                       </td>
                       <td className="px-6 py-6 text-right">
-                        <button className="inline-flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:border-blue-500 dark:hover:border-blue-500 hover:text-blue-600 transition-all shadow-sm group-hover:shadow-md">
-                          Detalhes
+                        <button 
+                          onClick={() => handleGerarImages(item)}
+                          disabled={generatingId === item.accession_number}
+                          className="inline-flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:border-blue-500 dark:hover:border-blue-500 hover:text-blue-600 transition-all shadow-sm group-hover:shadow-md disabled:opacity-50"
+                        >
+                          {generatingId === item.accession_number ? (
+                            <RefreshCw size={14} className="animate-spin" />
+                          ) : (
+                            <FileText size={14} />
+                          )}
+                          Gerar DICOM
                           <ChevronRight size={14} className="text-slate-300 group-hover:text-blue-500 transition-transform group-hover:translate-x-0.5" />
                         </button>
                       </td>
